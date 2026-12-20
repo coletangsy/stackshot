@@ -20,7 +20,7 @@ uv run pytest
 uv build
 ```
 
-Choose an output distinct from every input, including the layout manifest and stylesheet. Stackshot rejects aliases such as symbolic and hard links to those files.
+Choose an output distinct from every input, including the layout manifest and stylesheet. Stackshot rejects aliases such as symbolic and hard links to those files. A directory before `..` in the output path must already be traversable. New output subdirectories after the last `..` are supported.
 
 The built-in pipeline stages each final PNG in the destination directory before replacement. You need write access to that directory. Single-document output follows an output symlink and copies existing file permission bits. Layout output replaces the directory entry, including a symlink. Other hard links retain the previous file.
 

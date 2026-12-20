@@ -9,6 +9,11 @@ from .stitch import stitch_document_tiles, stitch_frames, two_column_widths
 
 
 def _check_output(output: Path, *inputs: Path | None) -> None:
+    # mkdir could make a previously unreachable alias visible after this check.
+    for parent in output.parents:
+        if parent.name == ".." and not parent.is_dir():
+            raise ValueError(f"Cannot traverse output directory: {parent}")
+
     for source in inputs:
         if source is None:
             continue

@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 from PIL import Image
 
-from stackshot import convert, pipeline
+from stackshot import ConvertOptions, convert, pipeline
 from stackshot.adapters.pdf import PdfAdapter
 from stackshot.cli import main
 
@@ -101,3 +101,66 @@ def test_failed_conversion_cleans_up_and_can_retry(tmp_path, monkeypatch, layout
         assert image.size == (40, 10 if layout else 20)
         assert image.getpixel((0, 0)) == (255, 0, 0)
     assert set(tmp_path.iterdir()) == set(before) | {output}
+
+
+@pytest.mark.parametrize("name", ["first.pdf", "second.pdf", "layout.toml", "style.css"])
+def test_missing_parent_before_dotdot_cannot_hide_input_alias(tmp_path, monkeypatch, name):
+    config = tmp_path / "layout.toml"
+    config.write_text('columns=2\ninputs=["first.pdf","second.pdf"]\ncss="style.css"')
+    for item in ("first.pdf", "second.pdf", "style.css"):
+        (tmp_path / item).write_bytes(b"original")
+    source = tmp_path / name
+    alias = tmp_path / "output.png"
+    alias.hardlink_to(source)
+    output = tmp_path / "missing" / ".." / alias.name
+    render = Mock(side_effect=AssertionError("Unexpected render"))
+    monkeypatch.setattr(PdfAdapter, "render", render)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+
+    assert main(["--config", str(config), "-o", str(output)]) == 1
+    if name == "first.pdf":
+        assert main([str(source), "-o", str(output)]) == 1
+        injected = Mock()
+        with pytest.raises(ValueError, match="missing"):
+            convert(source, output, pipeline=injected)
+        injected.convert.assert_not_called()
+        with pytest.raises(ValueError, match="missing"):
+            pipeline.StackshotPipeline.default().convert(source, output, ConvertOptions())
+    render.assert_not_called()
+    assert alias.samefile(source)
+    assert before == {p: p.read_bytes() for p in tmp_path.iterdir()}
+
+
+@pytest.mark.parametrize("layout", [False, True])
+def test_missing_parent_before_case_variant_preserves_source(tmp_path, monkeypatch, layout):
+    source = tmp_path / "source.pdf"
+    source.write_bytes(b"original")
+    config = tmp_path / "layout.toml"
+    config.write_text('columns=2\ninputs=["source.pdf"]')
+    output = tmp_path / "missing" / ".." / "SOURCE.PDF"
+    args = ["--config", str(config)] if layout else [str(source)]
+    render = Mock()
+    monkeypatch.setattr(PdfAdapter, "render", render)
+
+    assert main([*args, "-o", str(output)]) == 1
+    render.assert_not_called()
+    assert not (tmp_path / "missing").exists()
+    assert source.read_bytes() == b"original"
+
+
+def test_reachable_parent_allows_new_output_directory(tmp_path, monkeypatch):
+    source = tmp_path / "note.pdf"
+    source.touch()
+    folder = tmp_path / "existing"
+    folder.mkdir()
+    output = folder / ".." / "new" / "out.png"
+
+    def render(self, source, work_dir, options):
+        frame = work_dir / "frame.png"
+        Image.new("RGB", (10, 10), "red").save(frame)
+        return [frame]
+
+    monkeypatch.setattr(PdfAdapter, "render", render)
+    convert(source, output, width=10)
+    with Image.open(tmp_path / "new" / "out.png") as image:
+        assert image.getpixel((0, 0)) == (255, 0, 0)
