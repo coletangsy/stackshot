@@ -57,3 +57,18 @@ def test_single_output_follows_symlink_and_preserves_mode(tmp_path):
     assert target.stat().st_mode & 0o777 == 0o600
     with Image.open(target) as image:
         assert image.size == (120, 10)
+
+
+def test_direct_pipeline_rejects_source_alias_before_render(tmp_path):
+    source = tmp_path / "page.html"
+    source.write_bytes(b"original")
+    alias = tmp_path / "output.png"
+    alias.symlink_to(source)
+    adapter = FakeAdapter("red")
+
+    with pytest.raises(ValueError, match="page.html"):
+        StackshotPipeline({".html": adapter}).convert(source, alias, ConvertOptions(width=120))
+
+    assert not adapter.calls
+    assert source.read_bytes() == b"original"
+    assert alias.is_symlink()

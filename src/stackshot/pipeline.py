@@ -49,6 +49,7 @@ class StackshotPipeline:
         )
 
     def convert(self, input_path: Path, output_path: Path, options: ConvertOptions) -> None:
+        _check_output(output_path, input_path, options.css_path)
         adapter = self._adapter_for(input_path)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)

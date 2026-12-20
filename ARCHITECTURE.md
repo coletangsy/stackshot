@@ -26,7 +26,7 @@ one vertical PNG
 
 For HTML slide decks, the adapter captures each `.slide` state separately; ordinary scrolling pages use a full-page screenshot. Format-specific behavior stays in its adapter so each path remains independently testable.
 
-The public API and layout manifest entry point check output paths against declared inputs before rendering. They compare resolved paths and existing file identities.
+The built-in pipeline checks single-document output paths even for direct calls. The public API checks injected pipelines, and the manifest entry point checks all layout inputs before rendering. They compare resolved paths and existing file identities.
 
 Single-document rendering keeps intermediate frames in temporary storage and stages the final PNG beside its destination. Layout rendering already stages both tiles and the final PNG under the output directory. Both replace the destination only after successful encoding. Replacement does not preserve inode identity, extended attributes or custom ACLs.
 

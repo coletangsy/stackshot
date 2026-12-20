@@ -32,7 +32,8 @@ def convert(
         bg=bg,
         css_path=Path(css) if css is not None else None,
     )
-    _check_output(Path(output_path), source, options.css_path)
+    if pipeline is not None:
+        _check_output(Path(output_path), source, options.css_path)
     active_pipeline = pipeline or StackshotPipeline.default()
     active_pipeline.convert(source, Path(output_path), options)
 
