@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .options import ConvertOptions
-from .pipeline import StackshotPipeline
+from .pipeline import StackshotPipeline, _check_output
 
 
 class Pipeline(Protocol):
@@ -32,6 +32,8 @@ def convert(
         bg=bg,
         css_path=Path(css) if css is not None else None,
     )
+    if pipeline is not None:
+        _check_output(Path(output_path), source, options.css_path)
     active_pipeline = pipeline or StackshotPipeline.default()
     active_pipeline.convert(source, Path(output_path), options)
 

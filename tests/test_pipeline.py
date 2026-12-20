@@ -40,3 +40,35 @@ def test_pipeline_rejects_unsupported_extension(tmp_path):
 
     with pytest.raises(ValueError, match="Unsupported input format"):
         pipeline.convert(source, tmp_path / "out.png", ConvertOptions())
+
+
+def test_single_output_follows_symlink_and_preserves_mode(tmp_path):
+    target = tmp_path / "result.png"
+    target.write_bytes(b"old")
+    target.chmod(0o600)
+    link = tmp_path / "link.png"
+    link.symlink_to(target.name)
+    source = tmp_path / "page.html"
+    source.touch()
+
+    StackshotPipeline({".html": FakeAdapter("red")}).convert(source, link, ConvertOptions(width=120))
+
+    assert link.is_symlink()
+    assert target.stat().st_mode & 0o777 == 0o600
+    with Image.open(target) as image:
+        assert image.size == (120, 10)
+
+
+def test_direct_pipeline_rejects_source_alias_before_render(tmp_path):
+    source = tmp_path / "page.html"
+    source.write_bytes(b"original")
+    alias = tmp_path / "output.png"
+    alias.symlink_to(source)
+    adapter = FakeAdapter("red")
+
+    with pytest.raises(ValueError, match="page.html"):
+        StackshotPipeline({".html": adapter}).convert(source, alias, ConvertOptions(width=120))
+
+    assert not adapter.calls
+    assert source.read_bytes() == b"original"
+    assert alias.is_symlink()

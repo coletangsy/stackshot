@@ -20,6 +20,10 @@ uv run pytest
 uv build
 ```
 
+Choose an output distinct from every input, including the layout manifest and stylesheet. Stackshot rejects aliases such as symbolic and hard links to those files. A directory before `..` in the output path must already be traversable. New output subdirectories after the last `..` are supported.
+
+The built-in pipeline stages each final PNG in the destination directory before replacement. You need write access to that directory. Single-document output follows a symlink only when it reaches an existing writable file. Broken links are rejected even when only the final file is missing. Replacement copies ordinary permission bits from the existing file. Layout output replaces the directory entry, including a symlink. Other hard links retain the previous file.
+
 The default output width is `1200px`.
 
 ```sh
@@ -27,6 +31,8 @@ uv run stackshot INPUT -o OUTPUT --width 1200 --scale 1 --gap 0 --bg "#ffffff" -
 ```
 
 Markdown uses built-in GitHub-like CSS unless `--css` is provided.
+
+Relative Markdown images such as `![Chart](<images/sales chart.png>)` resolve under each Markdown file’s directory. Use a path without parent components (`..`). Links that lead outside that directory are blocked for these images. Broken image symlinks behave like missing images and do not stop conversion. This rule does not change ordinary links, raw HTML, remote URLs or CSS. Render only trusted documents.
 
 ## Layout manifests
 

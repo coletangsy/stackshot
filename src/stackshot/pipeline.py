@@ -1,3 +1,4 @@
+import os
 import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -5,6 +6,21 @@ from typing import Protocol
 
 from .options import ConvertOptions
 from .stitch import stitch_document_tiles, stitch_frames, two_column_widths
+
+
+def _check_output(output: Path, *inputs: Path | None) -> None:
+    # mkdir could make a previously unreachable alias visible after this check.
+    for parent in output.parents:
+        if parent.name == ".." and not parent.is_dir():
+            raise ValueError(f"Cannot traverse output directory: {parent}")
+
+    for source in inputs:
+        if source is None:
+            continue
+        if output.resolve() == source.resolve() or (
+            output.exists() and source.exists() and output.samefile(source)
+        ):
+            raise ValueError(f"Output must not overwrite an input file: {source}")
 
 
 class Adapter(Protocol):
@@ -38,12 +54,26 @@ class StackshotPipeline:
         )
 
     def convert(self, input_path: Path, output_path: Path, options: ConvertOptions) -> None:
+        _check_output(output_path, input_path, options.css_path)
         adapter = self._adapter_for(input_path)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
+        destination = output_path
+        if output_path.is_symlink() or output_path.exists():
+            # Check the original path before resolving it. A broken link can contain "..".
+            if not output_path.is_file() or not os.access(output_path, os.W_OK):
+                raise PermissionError(f"Expected a writable output file: {output_path}")
+            if output_path.is_symlink():
+                destination = output_path.resolve(strict=True)
+
         with TemporaryDirectory(prefix="stackshot-") as temp_dir:
             frames = adapter.render(input_path, Path(temp_dir), options)
-            stitch_frames(frames, output_path, width=options.width, gap=options.gap, bg=options.bg)
+            with TemporaryDirectory(prefix="stackshot-", dir=destination.parent) as staging:
+                rendered = Path(staging) / "output.png"
+                stitch_frames(frames, rendered, width=options.width, gap=options.gap, bg=options.bg)
+                if destination.exists():
+                    rendered.chmod(destination.stat().st_mode & 0o777)
+                rendered.replace(destination)
 
     def _adapter_for(self, input_path: Path) -> Adapter:
         adapter = self.adapters.get(input_path.suffix.lower())
@@ -87,6 +117,7 @@ def _convert_layout_manifest(
     pipeline: StackshotPipeline | None = None,
 ) -> None:
     sources, options = _read_layout_manifest(Path(config_path))
+    _check_output(Path(output_path), Path(config_path), *sources, options.css_path)
     active_pipeline = pipeline or StackshotPipeline.default()
     active_pipeline._convert_layout(sources, Path(output_path), options)
 
