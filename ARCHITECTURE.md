@@ -30,6 +30,8 @@ The public API and layout manifest entry point check output paths against declar
 
 Single-document rendering keeps intermediate frames in temporary storage and stages the final PNG beside its destination. Layout rendering already stages both tiles and the final PNG under the output directory. Both replace the destination only after successful encoding. Replacement does not preserve inode identity, extended attributes or custom ACLs.
 
+The Markdown adapter resolves relative image tokens before HTML generation. It rejects parent components and checks the resolved file against the source directory, including symbolic link targets. The temporary document keeps its original base URL for other resources.
+
 ## Operational boundaries
 
 - Use `uv sync`, `uv run pytest`, `uv run stackshot ...`, and `uv build` for normal checks.

@@ -1,5 +1,6 @@
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from markdown_it import MarkdownIt
 
@@ -57,9 +58,38 @@ body {
 """
 
 
-def markdown_to_html_document(markdown_text: str, css_text: str | None) -> str:
-    renderer = MarkdownIt("commonmark").enable("table")
-    body = renderer.render(markdown_text)
+def _image_url(src: str, source_dir: Path) -> str:
+    try:
+        url = urlsplit(src)
+        if url.scheme or url.netloc or not url.path or url.path.startswith("/"):
+            return src
+        relative = Path(unquote(url.path, errors="strict"))
+        if relative.anchor or ".." in relative.parts:
+            return "about:blank"
+        image = (source_dir / relative).resolve()
+        if not image.is_relative_to(source_dir):
+            return "about:blank"
+        if not image.is_file():
+            return src
+    except (OSError, RuntimeError, ValueError):
+        # An unusable image should not prevent rendering the document.
+        return src
+    return urlsplit(image.as_uri())._replace(query=url.query, fragment=url.fragment).geturl()
+
+
+def markdown_to_html_document(
+    markdown_text: str, css_text: str | None, *, source_dir: Path | None = None
+) -> str:
+    markdown = MarkdownIt("commonmark").enable("table")
+    env = {}
+    tokens = markdown.parse(markdown_text, env)
+    if source_dir is not None:
+        root = source_dir.resolve()
+        for block in tokens:
+            for token in block.children or ():
+                if token.type == "image":
+                    token.attrSet("src", _image_url(token.attrGet("src"), root))
+    body = markdown.renderer.render(tokens, markdown.options, env)
     css = BUILTIN_CSS if css_text is None else f"{BUILTIN_CSS}\n{css_text}"
     return (
         "<!doctype html><html><head><meta charset=\"utf-8\">"
@@ -76,7 +106,7 @@ class MarkdownAdapter:
     def render(self, input_path: Path, work_dir: Path, options: ConvertOptions) -> list[Path]:
         markdown_text = input_path.read_text(encoding="utf-8")
         css_text = options.css_path.read_text(encoding="utf-8") if options.css_path else None
-        html = markdown_to_html_document(markdown_text, css_text)
+        html = markdown_to_html_document(markdown_text, css_text, source_dir=input_path.parent)
         html_path = work_dir / f"{input_path.stem or 'markdown'}.html"
         html_path.write_text(html, encoding="utf-8")
         html_options = replace(options, css_path=None)
