@@ -5,7 +5,7 @@
 ### Fixed
 
 - Resolve relative Markdown images within each document directory in single and two-column conversions.
-- Preserve previous single-document PNGs when encoding fails and clean up partial output.
+- Preserve previous single-document PNGs when encoding fails and clean up partial output. Reject broken single-document output symlinks before rendering.
 - Reject output paths that would overwrite a source document, manifest or stylesheet, including aliases hidden behind a missing directory followed by `..`.
 
 ### Added

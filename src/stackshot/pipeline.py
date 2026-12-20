@@ -58,9 +58,13 @@ class StackshotPipeline:
         adapter = self._adapter_for(input_path)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        destination = output_path.resolve() if output_path.is_symlink() else output_path
-        if destination.exists() and (not destination.is_file() or not os.access(destination, os.W_OK)):
-            raise PermissionError(f"Expected a writable output file: {destination}")
+        destination = output_path
+        if output_path.is_symlink() or output_path.exists():
+            # Check the original path before resolving it. A broken link can contain "..".
+            if not output_path.is_file() or not os.access(output_path, os.W_OK):
+                raise PermissionError(f"Expected a writable output file: {output_path}")
+            if output_path.is_symlink():
+                destination = output_path.resolve(strict=True)
 
         with TemporaryDirectory(prefix="stackshot-") as temp_dir:
             frames = adapter.render(input_path, Path(temp_dir), options)

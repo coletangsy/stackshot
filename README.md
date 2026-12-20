@@ -22,7 +22,7 @@ uv build
 
 Choose an output distinct from every input, including the layout manifest and stylesheet. Stackshot rejects aliases such as symbolic and hard links to those files. A directory before `..` in the output path must already be traversable. New output subdirectories after the last `..` are supported.
 
-The built-in pipeline stages each final PNG in the destination directory before replacement. You need write access to that directory. Single-document output follows an output symlink and copies existing file permission bits. Layout output replaces the directory entry, including a symlink. Other hard links retain the previous file.
+The built-in pipeline stages each final PNG in the destination directory before replacement. You need write access to that directory. Single-document output follows a symlink only when it reaches an existing writable file. Broken links are rejected even when only the final file is missing. Replacement copies ordinary permission bits from the existing file. Layout output replaces the directory entry, including a symlink. Other hard links retain the previous file.
 
 The default output width is `1200px`.
 
