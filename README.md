@@ -32,7 +32,7 @@ uv run stackshot INPUT -o OUTPUT --width 1200 --scale 1 --gap 0 --bg "#ffffff" -
 
 Markdown uses built-in GitHub-like CSS unless `--css` is provided.
 
-Relative Markdown images such as `![Chart](<images/sales chart.png>)` resolve under each Markdown file’s directory. Use a path without parent components (`..`). Links that lead outside that directory are blocked for these images. This rule does not change ordinary links, raw HTML, remote URLs or CSS. Render only trusted documents.
+Relative Markdown images such as `![Chart](<images/sales chart.png>)` resolve under each Markdown file’s directory. Use a path without parent components (`..`). Links that lead outside that directory are blocked for these images. Broken image symlinks behave like missing images and do not stop conversion. This rule does not change ordinary links, raw HTML, remote URLs or CSS. Render only trusted documents.
 
 ## Layout manifests
 

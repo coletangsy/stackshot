@@ -66,10 +66,12 @@ def _image_url(src: str, source_dir: Path) -> str:
         relative = Path(unquote(url.path, errors="strict"))
         if relative.anchor or ".." in relative.parts:
             return "about:blank"
-        image = (source_dir / relative).resolve()
+        original = source_dir / relative
+        image = original.resolve(strict=True)
         if not image.is_relative_to(source_dir):
             return "about:blank"
-        if not image.is_file():
+        # Resolving a link can collapse "file/.." even when traversal is impossible.
+        if not original.is_file():
             return src
     except (OSError, RuntimeError, ValueError):
         # An unusable image should not prevent rendering the document.

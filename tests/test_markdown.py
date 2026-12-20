@@ -1,3 +1,5 @@
+import pytest
+
 from stackshot.adapters.markdown import markdown_to_html_document
 
 
@@ -54,6 +56,24 @@ def test_markdown_does_not_resolve_images_outside_source_directory(tmp_path):
 
     assert "file:" not in html
     assert html.count('src="about:blank"') == 3
+
+
+@pytest.mark.parametrize("target", ["absent/../other.png", "file/../other.png", "other.png"])
+def test_image_symlink_must_reach_its_target(tmp_path, target):
+    image = tmp_path / "other.png"
+    image.touch()
+    (tmp_path / "file").touch()
+    link = tmp_path / "chart.png"
+    link.symlink_to(target)
+
+    html = markdown_to_html_document("![chart](chart.png)", None, source_dir=tmp_path)
+
+    if target == "other.png":
+        assert f'src="{image.as_uri()}"' in html
+    else:
+        assert not link.is_file()
+        assert 'src="chart.png"' in html
+        assert "other.png" not in html
 
 
 def test_adapter_uses_each_source_directory(tmp_path, monkeypatch):

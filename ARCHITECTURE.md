@@ -30,7 +30,7 @@ The built-in pipeline checks single-document output paths even for direct calls.
 
 Single-document rendering keeps intermediate frames in temporary storage and stages the final PNG beside its destination. Layout rendering already stages both tiles and the final PNG under the output directory. Single-document output checks a symlink through its original path before resolving the existing target strictly. Layout output replaces the directory entry itself. Both replace the destination only after successful encoding. Replacement does not preserve inode identity, extended attributes or custom ACLs.
 
-The Markdown adapter resolves relative image tokens before HTML generation. It rejects parent components and checks the resolved file against the source directory, including symbolic link targets. The temporary document keeps its original base URL for other resources.
+The Markdown adapter resolves relative image tokens before HTML generation. It rejects parent components, resolves image paths strictly and checks the source directory boundary. It emits a local file URL only when the original path reaches a regular file. The temporary document keeps its original base URL for other resources.
 
 ## Operational boundaries
 
