@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject output paths that would overwrite a source document, manifest or stylesheet, including file aliases.
+
 ### Added
 
 - Added merged same-repository branch cleanup with pre-delete branch checks, an explicit SHA lease, and 22 regression tests.

@@ -7,6 +7,16 @@ from .options import ConvertOptions
 from .stitch import stitch_document_tiles, stitch_frames, two_column_widths
 
 
+def _check_output(output: Path, *inputs: Path | None) -> None:
+    for source in inputs:
+        if source is None:
+            continue
+        if output.resolve() == source.resolve() or (
+            output.exists() and source.exists() and output.samefile(source)
+        ):
+            raise ValueError(f"Output must not overwrite an input file: {source}")
+
+
 class Adapter(Protocol):
     def render(self, input_path: Path, work_dir: Path, options: ConvertOptions) -> list[Path]:
         ...
@@ -87,6 +97,7 @@ def _convert_layout_manifest(
     pipeline: StackshotPipeline | None = None,
 ) -> None:
     sources, options = _read_layout_manifest(Path(config_path))
+    _check_output(Path(output_path), Path(config_path), *sources, options.css_path)
     active_pipeline = pipeline or StackshotPipeline.default()
     active_pipeline._convert_layout(sources, Path(output_path), options)
 

@@ -20,6 +20,8 @@ uv run pytest
 uv build
 ```
 
+Choose an output distinct from every input, including the layout manifest and stylesheet. Stackshot rejects aliases such as symbolic and hard links to those files.
+
 The default output width is `1200px`.
 
 ```sh

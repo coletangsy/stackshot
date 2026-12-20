@@ -26,6 +26,8 @@ one vertical PNG
 
 For HTML slide decks, the adapter captures each `.slide` state separately; ordinary scrolling pages use a full-page screenshot. Format-specific behavior stays in its adapter so each path remains independently testable.
 
+The public API and layout manifest entry point check output paths against declared inputs before rendering. They compare resolved paths and existing file identities.
+
 ## Operational boundaries
 
 - Use `uv sync`, `uv run pytest`, `uv run stackshot ...`, and `uv build` for normal checks.
