@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Preserve previous single-document PNGs when encoding fails and clean up partial output.
 - Reject output paths that would overwrite a source document, manifest or stylesheet, including file aliases.
 
 ### Added

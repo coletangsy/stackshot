@@ -1,3 +1,4 @@
+import os
 import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -51,9 +52,18 @@ class StackshotPipeline:
         adapter = self._adapter_for(input_path)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
+        destination = output_path.resolve() if output_path.is_symlink() else output_path
+        if destination.exists() and (not destination.is_file() or not os.access(destination, os.W_OK)):
+            raise PermissionError(f"Expected a writable output file: {destination}")
+
         with TemporaryDirectory(prefix="stackshot-") as temp_dir:
             frames = adapter.render(input_path, Path(temp_dir), options)
-            stitch_frames(frames, output_path, width=options.width, gap=options.gap, bg=options.bg)
+            with TemporaryDirectory(prefix="stackshot-", dir=destination.parent) as staging:
+                rendered = Path(staging) / "output.png"
+                stitch_frames(frames, rendered, width=options.width, gap=options.gap, bg=options.bg)
+                if destination.exists():
+                    rendered.chmod(destination.stat().st_mode & 0o777)
+                rendered.replace(destination)
 
     def _adapter_for(self, input_path: Path) -> Adapter:
         adapter = self.adapters.get(input_path.suffix.lower())

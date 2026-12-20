@@ -1,9 +1,12 @@
+import tempfile
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
+from PIL import Image
 
-from stackshot import convert
+from stackshot import convert, pipeline
+from stackshot.adapters.pdf import PdfAdapter
 from stackshot.cli import main
 
 
@@ -57,3 +60,44 @@ def test_single_stylesheet_is_protected(tmp_path):
     with pytest.raises(ValueError, match="style.css"):
         convert(source, css, css=css)
     assert css.read_bytes() == b"body {}"
+
+
+@pytest.mark.parametrize("layout", [False, True])
+@pytest.mark.parametrize("existing", [False, True])
+@pytest.mark.parametrize("failure", ["render", "encode"])
+def test_failed_conversion_cleans_up_and_can_retry(tmp_path, monkeypatch, layout, existing, failure):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    source = tmp_path / "note.pdf"
+    source.touch()
+    config = tmp_path / "layout.toml"
+    config.write_text('columns=2\ninputs=["note.pdf"]\nwidth=40')
+    output = tmp_path / "out.png"
+    if existing:
+        Image.new("RGB", (1, 1), "blue").save(output)
+    args = ["--config", str(config)] if layout else [str(source), "--width", "40"]
+    args.extend(["-o", str(output)])
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+
+    def render(self, source, work_dir, options):
+        frame = work_dir / "frame.png"
+        Image.new("RGB", (40, 20), "red").save(frame)
+        return [frame]
+
+    def fail(*args, **kwargs):
+        if failure == "encode":
+            args[1].write_bytes(b"partial")
+        raise OSError("Simulated failure")
+
+    monkeypatch.setattr(PdfAdapter, "render", render)
+    with monkeypatch.context() as patch:
+        if failure == "render":
+            patch.setattr(PdfAdapter, "render", fail)
+        else:
+            patch.setattr(pipeline, "stitch_document_tiles" if layout else "stitch_frames", fail)
+        assert main(args) == 1
+    assert before == {p: p.read_bytes() for p in tmp_path.iterdir()}
+    assert main(args) == 0
+    with Image.open(output) as image:
+        assert image.size == (40, 10 if layout else 20)
+        assert image.getpixel((0, 0)) == (255, 0, 0)
+    assert set(tmp_path.iterdir()) == set(before) | {output}
