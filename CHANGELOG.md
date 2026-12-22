@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Moved owner assignment and merged remote branch cleanup from GitHub Actions to local commands.
+
 ### Fixed
 
 - Resolve relative Markdown images within each document directory in single and two-column conversions. Keep broken image symlinks from displaying unrelated images.
